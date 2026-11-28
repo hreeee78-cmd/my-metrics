@@ -1,0 +1,36 @@
+{
+  "id": "monthly_shipped_revenue",
+  "name": "월 출고 매출",
+  "purpose": "월간 보고서에서, 그 달 창고에서 실제로 출고된 상품이 판매가로 얼마어치인지 보고한다 (회사의 확정 매출)",
+  "kind": "base",
+  "unit": "원",
+  "elements": {
+    "numerator": "그 달 출고 수량(shipments.ship_qty) × 그 주문 항목의 판매 단가(mall_orders.unit_price)의 합계. 주문과 출고는 order_no 와 line_no 둘 다로 붙인다",
+    "denominator": "없음 — 합계로 보고한다",
+    "period": "월 단위. 기준은 출고일(shipments.ship_date)이 그 달 1일부터 말일까지",
+    "filter": "없음 (쇼핑몰 · 카테고리 구분 없이 전체)",
+    "exclusion": "출고되지 않은 주문 항목 (취소 · 품절 · 아직 출고 전) — shipments 에 행이 없는 주문 항목은 들어가지 않는다",
+    "min_sample": { "value": null, "reason": "합계로 보고하는 지표라 표본 기준을 두지 않는다" }
+  },
+  "sql": "SELECT SUM(s.ship_qty * o.unit_price) AS numerator FROM shipments s JOIN mall_orders o ON o.order_no = s.order_no AND o.line_no = s.line_no WHERE s.ship_date BETWEEN DATE '{month_start}' AND DATE '{month_end}'",
+  "sources": ["shipments.ship_qty", "shipments.ship_date", "shipments.order_no", "shipments.line_no", "mall_orders.order_no", "mall_orders.line_no", "mall_orders.unit_price"],
+  "rejected": [
+    {
+      "name": "기간을 주문일로 (사전의 주문 매출)",
+      "sql": "SELECT SUM(sales_amount) AS numerator FROM mall_orders WHERE order_date BETWEEN DATE '{month_start}' AND DATE '{month_end}'",
+      "reason": "주문일로 세면 취소 · 품절 · 아직 출고 전인 주문까지 들어가고 월말 주문이 출고되기 전 달에 잡혀서, 출고 기준인 회사의 확정 매출이 아니다"
+    },
+    {
+      "name": "금액을 쿠폰 뺀 결제금액 중 출고분으로",
+      "sql": "SELECT SUM(o.payment_amount * s.ship_qty / o.qty) AS numerator FROM shipments s JOIN mall_orders o ON o.order_no = s.order_no AND o.line_no = s.line_no WHERE s.ship_date BETWEEN DATE '{month_start}' AND DATE '{month_end}'",
+      "reason": "재려는 것은 판매가로 얼마어치인지이고, 쿠폰을 뺀 결제금액은 할인 뒤에 받을 금액이라는 다른 질문에 답한다"
+    },
+    {
+      "name": "금액을 수수료까지 뺀 것으로 (결제금액 중 출고분 × (1 − 사전 수수료율))",
+      "sql": "SELECT SUM(o.payment_amount * s.ship_qty / o.qty * (1 - CASE o.mall WHEN '자사몰' THEN 0.03 WHEN '오픈마켓A' THEN 0.11 WHEN '오픈마켓B' THEN 0.12 WHEN '소셜커머스' THEN 0.20 WHEN '종합몰' THEN 0.13 END)) AS numerator FROM shipments s JOIN mall_orders o ON o.order_no = s.order_no AND o.line_no = s.line_no WHERE s.ship_date BETWEEN DATE '{month_start}' AND DATE '{month_end}'",
+      "reason": "수수료는 쇼핑몰 정산에서 빠지는 비용이라 판매가 기준 확정 매출이 아니다. 이 계산은 사전 수수료율을 쓰며, 소셜커머스는 실제 입금 데이터의 수수료율과 다르다"
+    }
+  ],
+  "unanswerable": "쇼핑몰이 실제로 입금한 금액 · 쿠폰과 수수료를 뺀 순매출 · 주문은 들어왔지만 아직 출고되지 않은 매출은 이 지표로 알 수 없다",
+  "decision": null
+}

@@ -1,0 +1,12 @@
+# 배포 · 실행 부산물
+.vercel/
+__pycache__/
+*.pyc
+.env
+.env.*
+
+# 남이 만든 스킬 — 내 컴퓨터에만 두고 GitHub에는 올리지 않는다
+.claude/skills/skill-creator/
+.claude/skills/data-context-extractor/
+.claude/skills/explore-data/
+.claude/skills/create-viz/

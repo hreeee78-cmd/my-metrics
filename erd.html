@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>쇼핑몰 주문 · 출고 · 정산 ERD</title>
+<style>
+  :root { --bg:#f7f7f8; --card:#fff; --text:#1d1d1f; --muted:#6b6b72; --line:#e3e3e8; --accent:#4f46e5; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#16161a; --card:#1f1f24; --text:#ececf1; --muted:#a0a0aa; --line:#33333b; --accent:#8b85ff; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text);
+         font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; line-height:1.6; }
+  main { max-width: 1040px; margin: 0 auto; padding: 40px 20px 60px; }
+  h1 { font-size: 26px; margin: 0 0 6px; }
+  h2 { font-size: 18px; margin: 36px 0 10px; }
+  p.lead { color: var(--muted); margin: 0 0 24px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
+  .mermaid { display:flex; justify-content:center; overflow-x:auto; }
+  table { width:100%; border-collapse: collapse; font-size: 15px; }
+  th, td { text-align:left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 13px; }
+  td.num { text-align:right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  code { font-family: ui-monospace, Consolas, monospace; font-size: 0.92em; }
+  .note { color: var(--muted); font-size: 14px; margin-top: 12px; }
+  .note ul { margin: 6px 0 0; padding-left: 20px; }
+  #err { display:none; color:#c0392b; }
+</style>
+</head>
+<body>
+<main>
+  <h1>쇼핑몰 주문 · 출고 · 정산 ERD</h1>
+  <p class="lead"><code>data/</code>의 다섯 테이블입니다. 컬럼은 키와 지표 계산(주문 매출 · 출고 매출 · 미출고 수량 · 세트 환산 원가 · 마진 · 입금률)에 쓰는 것만 넣었습니다.
+    선은 컬럼 이름이 아니라 실제 값이 이어지는지 조회해서 확인한 것만 그었습니다.</p>
+
+  <div class="card">
+    <pre class="mermaid">
+erDiagram
+    products ||--o{ mall_orders : "sku — 주문한 상품"
+    products ||--o{ set_components : "set_sku — 세트 (is_set = 1)"
+    products ||--o{ set_components : "component_sku — 구성 단품 (is_set = 0)"
+    mall_orders ||--o| shipments : "order_no + line_no — 항목 1개당 출고 0~1건"
+    shipments ||--o| mall_settlements : "order_no + line_no — 출고 1건당 입금 0~1건"
+    mall_orders ||..o| mall_settlements : "order_no + line_no — 입금률의 결제금액"
+    products ||..o{ shipments : "sku — 주문의 sku와 같은 값"
+
+    mall_orders {
+        string order_no PK "주문 번호"
+        int line_no PK "주문 안 항목 번호"
+        string sku FK
+        date order_date "주문 매출의 기간 기준"
+        int qty "주문 수량 (미출고 · 입금률)"
+        int unit_price "판매 단가 (출고 매출 · 마진)"
+        int sales_amount "주문 매출"
+        int payment_amount "결제 금액 (입금률)"
+    }
+    shipments {
+        string ship_id PK
+        string order_no FK
+        int line_no FK
+        string sku FK
+        date ship_date "출고 매출의 기간 기준"
+        int ship_qty "출고 수량 (출고 매출 · 미출고)"
+    }
+    mall_settlements {
+        string settle_id PK
+        string order_no FK
+        int line_no FK
+        date settle_date "입금일"
+        int deposit_amount "입금액 (입금률)"
+    }
+    products {
+        string sku PK
+        int unit_cost "단품 원가 (세트는 비어 있음)"
+        int is_set "1 = 세트"
+    }
+    set_components {
+        string set_sku PK, FK
+        string component_sku PK, FK
+        int qty "세트 하나에 든 수량 (환산 원가)"
+    }
+    </pre>
+    <p id="err">그림을 불러오지 못했습니다. Mermaid 스크립트를 인터넷(jsdelivr)에서 받아오므로 인터넷 연결을 확인해 주세요.</p>
+    <div class="note">
+      <b>선 읽는 법</b> — <code>||</code> 정확히 하나 · <code>o|</code> 없거나 하나 · <code>o{</code> 없거나 여럿. 점선은 값이 실제로 이어지지만 다른 길과 같은 값을 가리키는 선입니다.
+      <ul>
+        <li><code>mall_orders → mall_settlements</code>: 정산의 주문 키 53,570건이 모두 출고를 거쳐 같은 주문 항목을 가리킵니다. 입금률을 계산할 때 결제 금액을 가져오는 길이라 따로 그었습니다.</li>
+        <li><code>products → shipments</code>: 출고의 <code>sku</code> 54,407건이 모두 같은 키 주문의 <code>sku</code>와 같습니다. 주문을 거치는 길과 같은 상품을 가리킵니다.</li>
+        <li>선을 긋지 않은 것: <code>mall_product_name</code> → <code>product_name</code>은 자사몰 주문만 표준 상품명과 같고 주문 행의 70%(40,256행)는 짝이 없어서 조인 키가 아닙니다. <code>mall</code>은 두 테이블에 같은 다섯 값이 있지만 쇼핑몰 테이블이 없는 분류 값입니다. <code>order_no</code>만으로 이으면 출고 54,407행이 88,728행으로 불어나므로, 주문과는 항상 <code>order_no + line_no</code>로 잇습니다.</li>
+      </ul>
+    </div>
+  </div>
+
+  <h2>테이블마다 한 행이 뜻하는 것</h2>
+  <div class="card">
+    <table>
+      <thead><tr><th>테이블</th><th>한 행</th><th>키</th><th class="num">행 수</th></tr></thead>
+      <tbody>
+        <tr><td><code>mall_orders</code></td><td>쇼핑몰 주문 안의 항목 하나(상품 1종). 주문 하나(<code>order_no</code>)에 항목이 1~8개 있습니다. 주문은 43,648건입니다.</td><td><code>order_no + line_no</code></td><td class="num">57,530</td></tr>
+        <tr><td><code>shipments</code></td><td>주문 항목 하나에 대한 창고 출고 한 건. 출고가 없는 주문 항목(취소 · 품절 · 12월 말 미출고)은 행이 없습니다. 부분 출고는 <code>ship_qty</code>가 주문 수량보다 적습니다.</td><td><code>ship_id</code> (주문과는 <code>order_no + line_no</code>)</td><td class="num">54,407</td></tr>
+        <tr><td><code>mall_settlements</code></td><td>출고 한 건에 대해 쇼핑몰이 입금한 정산 한 건. 출고 8일 뒤(주말이면 월요일) 입금되므로 12/24 이후 출고분은 아직 행이 없습니다.</td><td><code>settle_id</code> (출고와는 <code>order_no + line_no</code>)</td><td class="num">53,570</td></tr>
+        <tr><td><code>products</code></td><td>상품 하나. 단품 120개(<code>S0001</code>~)와 세트 24개(<code>SET01</code>~)입니다. 세트는 원가가 비어 있습니다.</td><td><code>sku</code></td><td class="num">144</td></tr>
+        <tr><td><code>set_components</code></td><td>세트 하나에 들어가는 단품 하나와 그 수량. 세트마다 2~4행입니다.</td><td><code>set_sku + component_sku</code></td><td class="num">71</td></tr>
+      </tbody>
+    </table>
+  </div>
+</main>
+<script type="module">
+  try {
+    const { default: mermaid } = await import("https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs");
+    const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+    mermaid.initialize({ startOnLoad: false, theme: dark ? "dark" : "default", er: { useMaxWidth: true } });
+    await mermaid.run({ querySelector: ".mermaid" });
+  } catch (e) {
+    document.getElementById("err").style.display = "block";
+    console.error(e);
+  }
+</script>
+</body>
+</html>

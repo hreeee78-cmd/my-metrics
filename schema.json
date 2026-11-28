@@ -1,0 +1,181 @@
+{
+ "note": "한 줄이 무엇인지(grain)는 사람이 정한 것입니다. 조인하기 전에 반드시 봅니다. 출처: docs/데이터_사전.md",
+ "tables": {
+  "products": {
+   "grain": "상품 1개 (단품 120개 + 세트 24개)",
+   "rows": 144,
+   "columns": [
+    {
+     "name": "sku",
+     "type": "VARCHAR"
+    },
+    {
+     "name": "product_name",
+     "type": "VARCHAR"
+    },
+    {
+     "name": "category",
+     "type": "VARCHAR",
+     "values": [
+      "건강기능식품",
+      "반려동물",
+      "뷰티",
+      "생활용품",
+      "식품",
+      "주방"
+     ]
+    },
+    {
+     "name": "list_price",
+     "type": "BIGINT"
+    },
+    {
+     "name": "unit_cost",
+     "type": "BIGINT"
+    },
+    {
+     "name": "is_set",
+     "type": "BIGINT"
+    }
+   ]
+  },
+  "set_components": {
+   "grain": "세트 1개의 구성 단품 1개",
+   "rows": 71,
+   "columns": [
+    {
+     "name": "set_sku",
+     "type": "VARCHAR"
+    },
+    {
+     "name": "component_sku",
+     "type": "VARCHAR"
+    },
+    {
+     "name": "qty",
+     "type": "BIGINT"
+    }
+   ]
+  },
+  "mall_orders": {
+   "grain": "쇼핑몰 주문의 항목 1개(상품 1종)",
+   "rows": 57530,
+   "columns": [
+    {
+     "name": "order_no",
+     "type": "VARCHAR"
+    },
+    {
+     "name": "line_no",
+     "type": "BIGINT"
+    },
+    {
+     "name": "mall",
+     "type": "VARCHAR",
+     "values": [
+      "소셜커머스",
+      "오픈마켓A",
+      "오픈마켓B",
+      "자사몰",
+      "종합몰"
+     ]
+    },
+    {
+     "name": "order_date",
+     "type": "DATE"
+    },
+    {
+     "name": "mall_product_name",
+     "type": "VARCHAR"
+    },
+    {
+     "name": "sku",
+     "type": "VARCHAR"
+    },
+    {
+     "name": "qty",
+     "type": "BIGINT"
+    },
+    {
+     "name": "unit_price",
+     "type": "BIGINT"
+    },
+    {
+     "name": "sales_amount",
+     "type": "BIGINT"
+    },
+    {
+     "name": "payment_amount",
+     "type": "BIGINT"
+    }
+   ]
+  },
+  "shipments": {
+   "grain": "출고 1건 (주문 항목 하나에 대한 창고 출고)",
+   "rows": 54407,
+   "columns": [
+    {
+     "name": "ship_id",
+     "type": "VARCHAR"
+    },
+    {
+     "name": "order_no",
+     "type": "VARCHAR"
+    },
+    {
+     "name": "line_no",
+     "type": "BIGINT"
+    },
+    {
+     "name": "sku",
+     "type": "VARCHAR"
+    },
+    {
+     "name": "ship_date",
+     "type": "DATE"
+    },
+    {
+     "name": "ship_qty",
+     "type": "BIGINT"
+    }
+   ]
+  },
+  "mall_settlements": {
+   "grain": "쇼핑몰이 입금한 정산 1건 (출고 한 건에 대한 입금)",
+   "rows": 53570,
+   "columns": [
+    {
+     "name": "settle_id",
+     "type": "VARCHAR"
+    },
+    {
+     "name": "order_no",
+     "type": "VARCHAR"
+    },
+    {
+     "name": "line_no",
+     "type": "BIGINT"
+    },
+    {
+     "name": "mall",
+     "type": "VARCHAR",
+     "values": [
+      "소셜커머스",
+      "오픈마켓A",
+      "오픈마켓B",
+      "자사몰",
+      "종합몰"
+     ]
+    },
+    {
+     "name": "settle_date",
+     "type": "DATE"
+    },
+    {
+     "name": "deposit_amount",
+     "type": "BIGINT"
+    }
+   ]
+  }
+ }
+}
