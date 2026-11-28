@@ -25,8 +25,8 @@ description: "이 폴더(my-metrics)의 온라인 쇼핑몰 판매 회사 재무
 | 자주 묻는 지표 | 정의서 | 상태 |
 |---|---|---|
 | 월 출고 매출 | `metrics/월_출고_매출.json` (id `monthly_shipped_revenue`) | 있음. 이 정의대로 셉니다 |
-| 마진율 | 없음 | 사전에 «마진» 정의만 있습니다. 세기 전에 분모 · 기간 기준 · 세트 처리를 묻습니다 (아래 참고) |
-| 입금률 | 없음 | 사전에 정의 한 줄만 있습니다. 세기 전에 기간 기준 · 마감 컷오프 · 수수료 기준을 묻습니다 (아래 참고) |
+| 마진율 | `metrics/월_마진율.json` (id `monthly_margin_rate`) | 있음. 이 정의대로 셉니다 |
+| 입금률 | `metrics/월_입금률.json` (id `monthly_settlement_rate`) | 있음. 이 정의대로 셉니다 |
 
 ---
 
@@ -104,25 +104,15 @@ WHERE s.ship_date  <= (SELECT MAX(ship_date)  FROM shipments)   - INTERVAL 10 DA
 - **확인값**: 2025-12 = 289,646,800원
 - **답할 수 없는 것**: 쇼핑몰이 실제로 입금한 금액, 쿠폰과 수수료를 뺀 순매출, 주문은 들어왔지만 아직 출고되지 않은 매출
 
-### 마진율 (정의서 없음 — 세기 전에 묻습니다)
-- **사전의 마진 정의**: 마진 = 판매 단가 − 원가 (세트는 환산 원가). 쇼핑몰 수수료는 포함하지 않습니다.
-- **세트 환산 원가**: `products.unit_cost`가 세트는 결측입니다. `set_components`의 구성 단품 `unit_cost × qty` 합으로 구합니다.
-- **정해야 할 것**:
-  - 분모: 출고 매출인지, 주문 매출인지, 결제금액인지
-  - 기간 기준: 출고일인지, 주문일인지
-  - 수수료를 빼는지: 사전 정의는 빼지 않습니다
-  - 쿠폰을 빼는지
-- 아래 «출고 기준 마진율» 쿼리는 «분모 = 출고 매출, 출고일 기준, 수수료 · 쿠폰 미포함»이라고 가정한 **초안**입니다. 가정이 확정되기 전에는 이 쿼리로 보고하지 않습니다.
+### 월 마진율 — `monthly_margin_rate` (정의서 있음)
+- **정의**: 그 달 출고분을 판매가로 팔아 쇼핑몰 수수료와 원가(세트는 구성 단품 환산 원가)를 빼고 몇 %가 남았는지입니다. 분모는 월 출고 매출, 기간은 출고일 기준입니다.
+- **SQL**: 정의서의 `sql`을 그대로 쓰고 `{month_start}` · `{month_end}`만 바꿉니다. 분자 · 분모 · 수수료율 · 제외 조건은 정의서 원문을 봅니다.
+- **회사 사전 원문, 채택 정의와 다름**: 사전의 «마진 = 판매 단가 − 원가 (세트는 환산 원가)»는 쇼핑몰 수수료를 빼지 않습니다. 정의서는 이것을 `rejected`로 버렸으니 마진율 보고에 쓰지 않습니다.
 
-### 입금률 (정의서 없음 — 세기 전에 묻습니다)
-- **사전 정의**: 입금액 ÷ 결제금액 중 출고된 분량 = `SUM(st.deposit_amount) / SUM(o.payment_amount * s.ship_qty / o.qty)`
-- 쇼핑몰 수수료율만큼 100%보다 낮은 것이 정상입니다. 수수료율은 자사몰 3% · 오픈마켓A 11% · 오픈마켓B 12% · 종합몰 13%입니다.
-- **소셜커머스 수수료가 출고일 2025-07-01부터 바뀝니다.** 2025-06-30 출고분까지는 20%(입금률 80%), 2025-07-01 출고분부터는 22.5%(입금률 77.5%)입니다. 경계는 주문일이나 입금일이 아니라 **출고일**입니다. 회사 규칙에는 20%로만 적혀 있고, 수수료가 실제로 바뀐 것인지 데이터 오류인지는 아직 확인하지 않았습니다.
-- **정해야 할 것**:
-  - 기간 기준: 출고일인지 입금일인지
-  - 컷오프: 아직 입금 전인 출고를 빼는지
-  - 쇼핑몰별로 나눌지
-  - 기준 수수료율: 소셜커머스를 20%로 볼지 22.5%로 볼지
+### 월 입금률 — `monthly_settlement_rate` (정의서 있음)
+- **정의**: 그 달 출고분에 대해 쇼핑몰이 결제금액 중 출고된 분량의 몇 %를 실제로 입금했는지입니다. 기간은 출고일 기준이고, 데이터 마지막 출고일 10일 안쪽 출고분은 뺍니다.
+- **SQL**: 정의서의 `sql`을 그대로 쓰고 `{month_start}` · `{month_end}`만 바꿉니다. 분자 · 분모 · 제외 조건은 정의서 원문을 봅니다.
+- 쇼핑몰 수수료율만큼 100%보다 낮은 것이 정상입니다. 소셜커머스 수수료는 출고일 2025-07-01부터 20% → 22.5%로 바뀐 것으로 보이며, 실제 변경인지 데이터 오류인지는 아직 확인하지 않았습니다.
 
 ---
 
@@ -157,45 +147,10 @@ JOIN mall_orders o ON o.order_no = s.order_no AND o.line_no = s.line_no
 GROUP BY 1 ORDER BY 1
 ```
 
-### 세트 환산 원가를 포함한 출고 기준 마진율 (초안 — 가정 확정 전 보고 금지)
-```sql
-WITH set_cost AS (
-  SELECT sc.set_sku, SUM(cp.unit_cost * sc.qty) AS unit_cost
-  FROM set_components sc
-  JOIN products cp ON cp.sku = sc.component_sku
-  GROUP BY sc.set_sku
-),
-sku_cost AS (
-  SELECT p.sku, COALESCE(p.unit_cost, c.unit_cost) AS unit_cost   -- 세트는 unit_cost 가 결측
-  FROM products p
-  LEFT JOIN set_cost c ON c.set_sku = p.sku
-)
-SELECT strftime(s.ship_date, '%Y-%m') AS month,
-       SUM(s.ship_qty * o.unit_price)                     AS shipped_revenue,
-       SUM(s.ship_qty * (o.unit_price - k.unit_cost))     AS margin,
-       ROUND(100.0 * SUM(s.ship_qty * (o.unit_price - k.unit_cost))
-                   / SUM(s.ship_qty * o.unit_price), 1)   AS margin_pct
-FROM shipments s
-JOIN mall_orders o ON o.order_no = s.order_no AND o.line_no = s.line_no
-JOIN sku_cost k    ON k.sku = o.sku
-GROUP BY 1 ORDER BY 1
-```
-
-### 쇼핑몰별 입금률 (초안 — 컷오프 적용, 소셜커머스는 기간 분리)
-```sql
-SELECT o.mall,
-       CASE WHEN o.mall = '소셜커머스' AND s.ship_date >= DATE '2025-07-01'
-            THEN '2025-07 이후 출고' ELSE '전체' END              AS period,
-       COUNT(*)                                                    AS shipped_lines,
-       COUNT(st.settle_id)                                         AS settled_lines,
-       ROUND(100.0 * SUM(st.deposit_amount)
-                   / SUM(o.payment_amount * s.ship_qty / o.qty), 1) AS deposit_pct
-FROM shipments s
-JOIN mall_orders o           ON o.order_no = s.order_no AND o.line_no = s.line_no
-LEFT JOIN mall_settlements st ON st.order_no = s.order_no AND st.line_no = s.line_no
-WHERE s.ship_date <= (SELECT MAX(ship_date) FROM shipments) - INTERVAL 10 DAY
-GROUP BY ALL ORDER BY 1, 2
-```
+### 마진율 · 입금률
+정의서(`monthly_margin_rate` · `monthly_settlement_rate`)의 `sql`을 그대로 씁니다. 예전에 여기 있던 초안 두 개는 지웠습니다.
+- **수수료를 빼지 않은 마진율 초안** — 버린 정의입니다. 이유는 `monthly_margin_rate`의 `rejected`에 있습니다.
+- **쇼핑몰별 입금률 초안** — `monthly_settlement_rate`의 `sql`에 쇼핑몰(`mall_orders.mall`)로 묶기만 더하면 되므로 따로 두지 않습니다.
 
 ### 월별 미출고 수량과 출고 없는 항목 비율 (컷오프 적용)
 ```sql
