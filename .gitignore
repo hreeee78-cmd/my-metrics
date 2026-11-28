@@ -10,3 +10,7 @@ __pycache__/
 .claude/skills/data-context-extractor/
 .claude/skills/explore-data/
 .claude/skills/create-viz/
+
+# SQLite 사본 — tools/build_sqlite.py 로 다시 만든다
+my_data.db
+my_data.db.tmp

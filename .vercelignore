@@ -1,3 +1,6 @@
 tools/
 .claude/
 .mcp.json
+
+my_data.db
+my_data.db.tmp
