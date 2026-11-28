@@ -1,4 +1,5 @@
 {
-  "top": ["monthly_shipped_revenue"],
-  "trend": ["monthly_shipped_revenue"]
+  "top": ["monthly_shipped_revenue", "monthly_margin_rate", "monthly_settlement_rate"],
+  "trend": ["monthly_shipped_revenue", "monthly_margin_rate"],
+  "why": "출고 매출과 마진율은 월간 보고서에서 가장 먼저 묻는 두 숫자라 위에 두고, 마진율은 수수료 변경 같은 흐름이 꺾이는 지점을 봐야 해서 추이에도 둔다. 입금률은 쇼핑몰이 덜 주거나 안 주면 그 달에 바로 알아야 하는 경보라 위에 두고, 18개월 내내 90% 근처라 추이로는 알려 주는 게 없어서 아래에는 두지 않는다"
 }

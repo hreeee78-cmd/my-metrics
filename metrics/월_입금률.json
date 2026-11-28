@@ -1,0 +1,40 @@
+{
+  "id": "monthly_settlement_rate",
+  "name": "월 입금률",
+  "purpose": "월간 보고서에서, 그 달 출고분에 대해 쇼핑몰이 결제금액의 몇 %를 실제로 입금했는지 보고한다. 수수료율만큼 100%보다 낮은 것이 정상이고, 쇼핑몰이 덜 주거나 안 주면 떨어진다",
+  "kind": "base",
+  "unit": "%",
+  "elements": {
+    "numerator": "그 달 출고분의 입금액(mall_settlements.deposit_amount) 합. 출고와 정산은 order_no + line_no 로 붙인다. 정산 행이 없는 출고는 입금액 0 으로 들어간다",
+    "denominator": "그 달 출고분의 결제금액 중 출고된 분량(payment_amount × ship_qty ÷ qty) 합 — 데이터 사전의 입금률 정의 그대로. 주문과 출고는 order_no + line_no 로 붙인다",
+    "period": "월 단위. 기준은 출고일(shipments.ship_date)이 그 달 1일부터 말일까지",
+    "filter": "없음",
+    "exclusion": "데이터 마지막 출고일(shipments.ship_date 의 최댓값)보다 10일 안쪽에 출고된 건은 아직 입금 기한 전이라 분자 · 분모 둘 다에서 뺀다. 날짜를 써 넣지 않고 데이터의 마지막 출고일에서 계산한다 (출고일 ≤ 마지막 출고일 − 10일만 남긴다)",
+    "min_sample": { "value": 7000000, "reason": "출고 한 건 평균 판매가가 약 7만 원이라 출고 약 100건 분량. 쇼핑몰이나 카테고리별로 나눌 때 몇 건 차이로 비율이 흔들리지 않게" }
+  },
+  "sql": "SELECT SUM(COALESCE(st.deposit_amount, 0)) AS numerator, SUM(o.payment_amount * s.ship_qty / o.qty) AS denominator FROM shipments s JOIN mall_orders o ON o.order_no = s.order_no AND o.line_no = s.line_no LEFT JOIN mall_settlements st ON st.order_no = s.order_no AND st.line_no = s.line_no WHERE s.ship_date BETWEEN DATE '{month_start}' AND DATE '{month_end}' AND s.ship_date <= (SELECT MAX(ship_date) FROM shipments) - INTERVAL 10 DAY",
+  "sources": [
+    "shipments.ship_date", "shipments.ship_qty", "shipments.order_no", "shipments.line_no",
+    "mall_orders.order_no", "mall_orders.line_no", "mall_orders.payment_amount", "mall_orders.qty",
+    "mall_settlements.order_no", "mall_settlements.line_no", "mall_settlements.deposit_amount"
+  ],
+  "rejected": [
+    {
+      "name": "입금일 기준 (그 달 입금액 ÷ 그 달 출고분 결제금액)",
+      "sql": "SELECT (SELECT SUM(deposit_amount) FROM mall_settlements WHERE settle_date BETWEEN DATE '{month_start}' AND DATE '{month_end}') AS numerator, (SELECT SUM(o.payment_amount * s.ship_qty / o.qty) FROM shipments s JOIN mall_orders o ON o.order_no = s.order_no AND o.line_no = s.line_no WHERE s.ship_date BETWEEN DATE '{month_start}' AND DATE '{month_end}' AND s.ship_date <= (SELECT MAX(ship_date) FROM shipments) - INTERVAL 10 DAY) AS denominator",
+      "reason": "입금이 출고 8~10일 뒤라 월말 출고분이 다음 달로 넘어가 달마다 크게 출렁인다"
+    },
+    {
+      "name": "마감 10일을 거르지 않음",
+      "sql": "SELECT SUM(COALESCE(st.deposit_amount, 0)) AS numerator, SUM(o.payment_amount * s.ship_qty / o.qty) AS denominator FROM shipments s JOIN mall_orders o ON o.order_no = s.order_no AND o.line_no = s.line_no LEFT JOIN mall_settlements st ON st.order_no = s.order_no AND st.line_no = s.line_no WHERE s.ship_date BETWEEN DATE '{month_start}' AND DATE '{month_end}'",
+      "reason": "12월 말 출고분이 아직 입금 전이라 12월이 낮게 나온다"
+    },
+    {
+      "name": "분모를 출고 매출(판매단가 × 출고수량)로",
+      "sql": "SELECT SUM(COALESCE(st.deposit_amount, 0)) AS numerator, SUM(s.ship_qty * o.unit_price) AS denominator FROM shipments s JOIN mall_orders o ON o.order_no = s.order_no AND o.line_no = s.line_no LEFT JOIN mall_settlements st ON st.order_no = s.order_no AND st.line_no = s.line_no WHERE s.ship_date BETWEEN DATE '{month_start}' AND DATE '{month_end}' AND s.ship_date <= (SELECT MAX(ship_date) FROM shipments) - INTERVAL 10 DAY",
+      "reason": "쿠폰 할인이 섞여 수수료 때문에 낮은 건지 구분이 안 된다"
+    }
+  ],
+  "unanswerable": "그 달 통장에 실제로 들어온 돈(입금일 기준 현금 흐름) · 정산이 계약 수수료율대로 됐는지 · 입금률이 떨어졌을 때 그 이유가 수수료 인상인지, 덜 준 것인지, 안 준 것인지 · 데이터 마지막 출고일 10일 안쪽 출고분이 입금됐는지 · 반품 · 환불로 돌려준 돈(데이터에 없다)",
+  "decision": null
+}

@@ -1,0 +1,41 @@
+{
+  "id": "monthly_margin_rate",
+  "name": "월 마진율",
+  "purpose": "월간 보고서에서, 그 달 출고된 상품을 판매가로 팔아 쇼핑몰 수수료와 원가를 빼고 몇 %가 남았는지 보고한다",
+  "kind": "base",
+  "unit": "%",
+  "elements": {
+    "numerator": "그 달 출고분의 (판매 단가 × 출고 수량) − 수수료 − 원가의 합계. 주문과 출고는 order_no 와 line_no 둘 다로 붙인다. 수수료 = 결제금액 중 출고된 분량(payment_amount × ship_qty ÷ qty) × 쇼핑몰 수수료율 — 자사몰 3% · 오픈마켓A 11% · 오픈마켓B 12% · 종합몰 13% · 소셜커머스는 출고일 2025-06-30까지 20%, 2025-07-01부터 22.5%. 원가 = 단품은 products 의 unit_cost × 출고 수량, 세트는 set_components 의 구성 단품 unit_cost × qty 합 × 출고 수량",
+    "denominator": "그 달 출고 수량 × 판매 단가(mall_orders.unit_price)의 합계 — 월 출고 매출(monthly_shipped_revenue)과 같은 대상",
+    "period": "월 단위. 기준은 출고일(shipments.ship_date)이 그 달 1일부터 말일까지",
+    "filter": "없음",
+    "exclusion": "출고되지 않은 주문 항목 — shipments 에 행이 없는 주문 항목은 들어가지 않는다. 원가보다 싸게 팔린 세트도 빼지 않는다",
+    "min_sample": { "value": 7000000, "reason": "출고 한 건 평균 판매가가 약 7만 원이라 출고 약 100건 분량. 쇼핑몰이나 카테고리별로 나눌 때 몇 건 차이로 비율이 흔들리지 않게" }
+  },
+  "sql": "WITH set_cost AS (SELECT sc.set_sku, SUM(cp.unit_cost * sc.qty) AS unit_cost FROM set_components sc JOIN products cp ON cp.sku = sc.component_sku GROUP BY sc.set_sku), sku_cost AS (SELECT p.sku, CASE WHEN p.is_set = 1 THEN c.unit_cost ELSE p.unit_cost END AS unit_cost FROM products p LEFT JOIN set_cost c ON c.set_sku = p.sku), shipped AS (SELECT s.ship_qty * o.unit_price AS revenue, o.payment_amount * s.ship_qty / o.qty * CASE o.mall WHEN '자사몰' THEN 0.03 WHEN '오픈마켓A' THEN 0.11 WHEN '오픈마켓B' THEN 0.12 WHEN '종합몰' THEN 0.13 WHEN '소셜커머스' THEN CASE WHEN s.ship_date <= DATE '2025-06-30' THEN 0.20 ELSE 0.225 END END AS fee, k.unit_cost * s.ship_qty AS cost FROM shipments s JOIN mall_orders o ON o.order_no = s.order_no AND o.line_no = s.line_no JOIN sku_cost k ON k.sku = o.sku WHERE s.ship_date BETWEEN DATE '{month_start}' AND DATE '{month_end}') SELECT SUM(revenue - fee - cost) AS numerator, SUM(revenue) AS denominator FROM shipped",
+  "sources": [
+    "shipments.ship_qty", "shipments.ship_date", "shipments.order_no", "shipments.line_no",
+    "mall_orders.order_no", "mall_orders.line_no", "mall_orders.mall", "mall_orders.sku", "mall_orders.qty", "mall_orders.unit_price", "mall_orders.payment_amount",
+    "products.sku", "products.is_set", "products.unit_cost",
+    "set_components.set_sku", "set_components.component_sku", "set_components.qty"
+  ],
+  "rejected": [
+    {
+      "name": "수수료를 빼지 않은 상품 마진 (사전의 마진)",
+      "sql": "WITH set_cost AS (SELECT sc.set_sku, SUM(cp.unit_cost * sc.qty) AS unit_cost FROM set_components sc JOIN products cp ON cp.sku = sc.component_sku GROUP BY sc.set_sku), sku_cost AS (SELECT p.sku, CASE WHEN p.is_set = 1 THEN c.unit_cost ELSE p.unit_cost END AS unit_cost FROM products p LEFT JOIN set_cost c ON c.set_sku = p.sku), shipped AS (SELECT s.ship_qty * o.unit_price AS revenue, k.unit_cost * s.ship_qty AS cost FROM shipments s JOIN mall_orders o ON o.order_no = s.order_no AND o.line_no = s.line_no JOIN sku_cost k ON k.sku = o.sku WHERE s.ship_date BETWEEN DATE '{month_start}' AND DATE '{month_end}') SELECT SUM(revenue - cost) AS numerator, SUM(revenue) AS denominator FROM shipped",
+      "reason": "수수료는 쇼핑몰이 떼어 가는 비용이라, 빼지 않으면 판매가로 팔아 실제로 남은 비율이 아니라 상품 자체의 마진만 보인다"
+    },
+    {
+      "name": "소셜커머스 수수료를 기간 내내 20%로",
+      "sql": "WITH set_cost AS (SELECT sc.set_sku, SUM(cp.unit_cost * sc.qty) AS unit_cost FROM set_components sc JOIN products cp ON cp.sku = sc.component_sku GROUP BY sc.set_sku), sku_cost AS (SELECT p.sku, CASE WHEN p.is_set = 1 THEN c.unit_cost ELSE p.unit_cost END AS unit_cost FROM products p LEFT JOIN set_cost c ON c.set_sku = p.sku), shipped AS (SELECT s.ship_qty * o.unit_price AS revenue, o.payment_amount * s.ship_qty / o.qty * CASE o.mall WHEN '자사몰' THEN 0.03 WHEN '오픈마켓A' THEN 0.11 WHEN '오픈마켓B' THEN 0.12 WHEN '종합몰' THEN 0.13 WHEN '소셜커머스' THEN 0.20 END AS fee, k.unit_cost * s.ship_qty AS cost FROM shipments s JOIN mall_orders o ON o.order_no = s.order_no AND o.line_no = s.line_no JOIN sku_cost k ON k.sku = o.sku WHERE s.ship_date BETWEEN DATE '{month_start}' AND DATE '{month_end}') SELECT SUM(revenue - fee - cost) AS numerator, SUM(revenue) AS denominator FROM shipped",
+      "reason": "입금 데이터로는 하반기 출고분부터 소셜커머스 수수료가 더 높아서, 기간 내내 같은 수수료율로 보면 하반기 마진이 실제보다 높게 나온다"
+    },
+    {
+      "name": "원가보다 싸게 팔린 세트 3종을 뺀 마진",
+      "sql": "WITH set_cost AS (SELECT sc.set_sku, SUM(cp.unit_cost * sc.qty) AS unit_cost FROM set_components sc JOIN products cp ON cp.sku = sc.component_sku GROUP BY sc.set_sku), sku_cost AS (SELECT p.sku, p.is_set, CASE WHEN p.is_set = 1 THEN c.unit_cost ELSE p.unit_cost END AS unit_cost FROM products p LEFT JOIN set_cost c ON c.set_sku = p.sku), shipped AS (SELECT s.ship_qty * o.unit_price AS revenue, o.payment_amount * s.ship_qty / o.qty * CASE o.mall WHEN '자사몰' THEN 0.03 WHEN '오픈마켓A' THEN 0.11 WHEN '오픈마켓B' THEN 0.12 WHEN '종합몰' THEN 0.13 WHEN '소셜커머스' THEN CASE WHEN s.ship_date <= DATE '2025-06-30' THEN 0.20 ELSE 0.225 END END AS fee, k.unit_cost * s.ship_qty AS cost FROM shipments s JOIN mall_orders o ON o.order_no = s.order_no AND o.line_no = s.line_no JOIN sku_cost k ON k.sku = o.sku WHERE s.ship_date BETWEEN DATE '{month_start}' AND DATE '{month_end}' AND NOT (k.is_set = 1 AND o.unit_price < k.unit_cost)) SELECT SUM(revenue - fee - cost) AS numerator, SUM(revenue) AS denominator FROM shipped",
+      "reason": "원가보다 싸게 팔린 세트도 그 달에 실제로 출고되어 손해를 본 매출이라, 빼면 남은 비율이 실제보다 좋아 보인다"
+    }
+  ],
+  "unanswerable": "쿠폰 · 배송비 · 광고비까지 뺀 이익 · 원가가 바뀐 달의 마진(원가는 상품마다 한 값만 있다) · 소셜커머스 22.5%가 실제 수수료 변경인지(입금 데이터로만 확인했다)",
+  "decision": null
+}
